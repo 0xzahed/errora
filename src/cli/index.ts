@@ -71,6 +71,11 @@ function detectErrorFromText(text: string): Error | null {
     if (detected.stack) {
       error.stack = `${detected.name}: ${detected.message}\n${detected.stack}`;
     }
+    // Extract error code from message (e.g., ECONNREFUSED, ENOENT, MODULE_NOT_FOUND)
+    const codeMatch = detected.message.match(/\b([A-Z][A-Z0-9_]{3,})\b/);
+    if (codeMatch) {
+      (error as unknown as Record<string, unknown>).code = codeMatch[1];
+    }
     return error;
   }
 
@@ -87,6 +92,11 @@ function detectErrorFromText(text: string): Error | null {
     if (stackLines.includes("at ")) {
       error.stack = `${name}: ${message}\n${stackLines}`;
     }
+    // Extract error code from message (e.g., ECONNREFUSED, ENOENT)
+    const codeMatch = message.match(/\b([A-Z][A-Z0-9_]{3,})\b/);
+    if (codeMatch) {
+      (error as unknown as Record<string, unknown>).code = codeMatch[1];
+    }
     return error;
   }
 
@@ -99,6 +109,11 @@ function detectErrorFromText(text: string): Error | null {
       const error = new Error(match[2] || "");
       error.name = match[1] || "Error";
       error.stack = text;
+      // Extract error code from message
+      const codeMatch = (match[2] || "").match(/\b([A-Z][A-Z0-9_]{3,})\b/);
+      if (codeMatch) {
+        (error as unknown as Record<string, unknown>).code = codeMatch[1];
+      }
       return error;
     }
   }
@@ -106,7 +121,13 @@ function detectErrorFromText(text: string): Error | null {
   // Last resort: treat the whole text as an error message
   const trimmed = text.trim();
   if (trimmed.length > 0) {
-    return new Error(trimmed);
+    const error = new Error(trimmed);
+    // Extract error code from message
+    const codeMatch = trimmed.match(/\b([A-Z][A-Z0-9_]{3,})\b/);
+    if (codeMatch) {
+      (error as unknown as Record<string, unknown>).code = codeMatch[1];
+    }
+    return error;
   }
 
   return null;

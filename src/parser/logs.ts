@@ -32,10 +32,11 @@ export function parseLog(log: string): DetectedError[] {
   // "TypeError: message"
   // "Error: message"
   // "Error [ERR_CODE]: message"
-  // "[ERR_CODE]: message"
   // "UnhandledPromiseRejection: Error: message"
+  // The name MUST be "Error" or end with Error/Exception/Rejection to avoid
+  // matching error codes like EADDRINUSE that appear in messages.
   const errorHeaderPattern =
-    /^(?:.*?\s)?([A-Z][A-Za-z0-9_]*(?:Error|Exception|Rejection)?)(?:\s+\[([A-Z_][A-Z0-9_]*)\])?\s*:\s*(.+)$/;
+    /^(?:.*?\s)?(Error|[A-Z][A-Za-z0-9_]*(?:Error|Exception|Rejection))(?:\s+\[([A-Z_][A-Z0-9_]*)\])?\s*:\s*(.+)$/;
 
   for (let i = 0; i < lines.length; i++) {
     const line = lines[i];
