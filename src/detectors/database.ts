@@ -15,6 +15,11 @@ export function detectDatabaseError(
   const message = error.message || "";
   const name = error.name || "";
 
+  // --- Prisma --- (check before PostgreSQL since P-codes can match SQLSTATE pattern)
+  if (isPrismaError(name, code, message)) {
+    return explainPrismaError(code, message);
+  }
+
   // --- PostgreSQL ---
   // PostgreSQL errors have 5-character SQLSTATE codes
   if (isPostgresError(code, name, message)) {
@@ -34,11 +39,6 @@ export function detectDatabaseError(
   // --- Redis ---
   if (isRedisError(name, code, message)) {
     return explainRedisError(message);
-  }
-
-  // --- Prisma ---
-  if (isPrismaError(name, code, message)) {
-    return explainPrismaError(code, message);
   }
 
   // --- Generic database connection patterns ---
@@ -77,7 +77,7 @@ function isPostgresError(
 
 function explainPostgresError(
   code?: string,
-  message?: string,
+  _message?: string,
 ): RuleExplanation {
   const pgMap: Record<string, Partial<RuleExplanation>> = {
     // Connection errors
@@ -195,7 +195,7 @@ function isMySqlError(
 
 function explainMySqlError(
   code?: string,
-  message?: string,
+  _message?: string,
 ): RuleExplanation {
   const mysqlMap: Record<string, Partial<RuleExplanation>> = {
     ER_ACCESS_DENIED_ERROR: {
@@ -324,7 +324,7 @@ function explainMongoError(
 
 function isRedisError(
   name?: string,
-  code?: string,
+  _code?: string,
   message?: string,
 ): boolean {
   if (name === "RedisError" || name === "ReplyError") {
@@ -407,7 +407,7 @@ function isPrismaError(
 
 function explainPrismaError(
   code?: string,
-  message?: string,
+  _message?: string,
 ): RuleExplanation {
   const prismaMap: Record<string, Partial<RuleExplanation>> = {
     P1001: {

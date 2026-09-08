@@ -1,5 +1,6 @@
 import type { ErrorChainItem, ErrorCategory, Sanitizer } from "../types.js";
 import { classifyError } from "./classifier.js";
+import { getErrorCode, getErrorCause } from "./error-utils.js";
 
 /**
  * Default maximum depth for traversing error causes.
@@ -43,7 +44,7 @@ export function buildErrorChain(
     visited.add(current);
 
     const message = sanitizer.sanitize(current.message || "");
-    const code = (current as Record<string, unknown>).code as string | undefined;
+    const code = getErrorCode(current);
 
     chain.push({
       name: current.name || "Error",
@@ -54,11 +55,16 @@ export function buildErrorChain(
         sanitizer,
         code,
         stack: current.stack,
-        cause: current.cause,
+        cause: getErrorCause(current),
       }),
     });
 
-    current = (current as Record<string, unknown>).cause;
+    const nextCause = getErrorCause(current);
+    // If the cause is the same object, stop without adding circular message
+    if (nextCause === current) {
+      break;
+    }
+    current = nextCause;
     depth++;
   }
 
@@ -86,7 +92,7 @@ export function getRootCause(
     }
     visited.add(current);
     lastError = current;
-    current = (current as Record<string, unknown>).cause;
+    current = getErrorCause(current);
     depth++;
   }
 

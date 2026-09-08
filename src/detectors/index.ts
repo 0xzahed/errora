@@ -1,4 +1,4 @@
-import type { ErrorCategory, RuleExplanation, ErrorContext } from "../types.js";
+import type { RuleExplanation, ErrorContext } from "../types.js";
 import { detectNodeError } from "./node.js";
 import { detectRuntimeError } from "./runtime.js";
 import { detectNetworkError } from "./network.js";
@@ -6,15 +6,22 @@ import { detectDatabaseError } from "./database.js";
 import { detectFilesystemError } from "./filesystem.js";
 import { detectModuleError } from "./module.js";
 
-export { detectNodeError, detectRuntimeError, detectNetworkError, detectDatabaseError, detectFilesystemError, detectModuleError };
+export {
+  detectNodeError,
+  detectRuntimeError,
+  detectNetworkError,
+  detectDatabaseError,
+  detectFilesystemError,
+  detectModuleError,
+};
 
 /**
  * Built-in detector functions in priority order.
  * Each detector returns a RuleExplanation or null.
  */
 export const builtInDetectors = [
-  detectNodeError,
   detectModuleError,
+  detectNodeError,
   detectFilesystemError,
   detectDatabaseError,
   detectNetworkError,

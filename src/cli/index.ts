@@ -7,7 +7,6 @@ import { formatTerminal } from "../formatters/terminal.js";
 import { formatJson } from "../formatters/json.js";
 import { formatCompact } from "../formatters/compact.js";
 import { getPrimaryError } from "../parser/logs.js";
-import { parseStack } from "../parser/stack.js";
 
 const VERSION = "1.0.0";
 
@@ -26,7 +25,7 @@ USAGE
 OPTIONS
   --help, -h       Show this help message
   --version, -v    Show the version number
-  --json            Output as machine-readable JSON
+  --json           Output as machine-readable JSON
   --compact        Output as a single compact line
   --no-color       Disable colored output
 
@@ -79,8 +78,8 @@ function detectErrorFromText(text: string): Error | null {
   // Pattern: "ErrorName: message" optionally followed by stack trace
   const errorMatch = text.match(/^([A-Z][A-Za-z0-9_]*(?:Error)?)\s*:\s*(.+?)(?:\n|$)/);
   if (errorMatch) {
-    const name = errorMatch[1];
-    const message = errorMatch[2];
+    const name = errorMatch[1] || "Error";
+    const message = errorMatch[2] || "";
     const error = new Error(message);
     error.name = name;
     // If there's a stack trace in the text, use it
@@ -97,8 +96,8 @@ function detectErrorFromText(text: string): Error | null {
     const firstLine = lines[0] || "";
     const match = firstLine.match(/^([A-Z][A-Za-z0-9_]*)\s*:\s*(.+)$/);
     if (match) {
-      const error = new Error(match[2]);
-      error.name = match[1];
+      const error = new Error(match[2] || "");
+      error.name = match[1] || "Error";
       error.stack = text;
       return error;
     }
@@ -128,6 +127,7 @@ function main(): void {
 
   for (let i = 0; i < args.length; i++) {
     const arg = args[i];
+    if (!arg) continue;
     switch (arg) {
       case "--help":
       case "-h":

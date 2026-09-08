@@ -1,4 +1,5 @@
 import type { ErrorCategory, RuleExplanation, ErrorContext } from "../types.js";
+import { getErrorCode } from "../core/error-utils.js";
 
 /**
  * Detect and explain Node.js system errors (E* codes).
@@ -7,8 +8,8 @@ export function detectNodeError(
   error: Error,
   context: ErrorContext,
 ): RuleExplanation | null {
-  const code = context.code || (error as Record<string, unknown>).code;
-  if (!code || typeof code !== "string") {
+  const code = context.code || getErrorCode(error);
+  if (!code) {
     return null;
   }
 

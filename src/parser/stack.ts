@@ -7,7 +7,7 @@ import type { StackFrame } from "../types.js";
  * - `at functionName (file:line:col)`
  * - `at file:line:col`
  * - `at functionName (native)`
- * - `at Object.<anonymous> (/path:line:col)`
+ * - `at Object.<anonymous> (file:line:col)`
  * - `at async functionName (file:line:col)`
  * - Windows paths `C:\path\to\file.ts:line:col`
  * - file:// URLs
@@ -23,10 +23,7 @@ export function parseStackFrame(line: string): StackFrame | null {
   // Remove leading "at " (with optional "async ")
   let working = raw;
   const atMatch = working.match(/^\s*at\s+/);
-  if (!atMatch) {
-    // Some frames may not start with "at" (e.g. eval frames)
-    // Try to parse anyway
-  } else {
+  if (atMatch) {
     working = working.slice(atMatch[0].length);
   }
 
@@ -36,8 +33,8 @@ export function parseStackFrame(line: string): StackFrame | null {
   // e.g. "async getUsers (/app/src/users.ts:42:17)"
   const parenMatch = working.match(/^(.*)\s+\((.+)\)$/);
   if (parenMatch) {
-    const functionName = parenMatch[1].trim() || undefined;
-    const location = parenMatch[2].trim();
+    const functionName = parenMatch[1]?.trim() || undefined;
+    const location = parenMatch[2]?.trim() ?? "";
     const parsed = parseLocation(location);
     if (parsed) {
       return {
@@ -46,7 +43,7 @@ export function parseStackFrame(line: string): StackFrame | null {
         line: parsed.line,
         column: parsed.column,
         raw,
-        isInternal: isInternalFrame(parsed.file, functionName),
+        isInternal: isInternalFrame(parsed.file),
       };
     }
     // e.g. "at functionName (native)"
@@ -68,7 +65,7 @@ export function parseStackFrame(line: string): StackFrame | null {
       line: parsed.line,
       column: parsed.column,
       raw,
-      isInternal: isInternalFrame(parsed.file, undefined),
+      isInternal: isInternalFrame(parsed.file),
     };
   }
 
@@ -112,16 +109,25 @@ function parseLocation(location: string): ParsedLocation | null {
   // Match file:line:column at the end
   // The file path can contain colons on Windows (C:\path)
   // So we need to be careful: match from the right side
-  // Pattern: <file>:<line>:<column> or <file>:<line>
-  const match = filePart.match(/^(.+):(\d+)(?::(\d+))?$/);
+  // Try file:line:column first (3 parts), then file:line (2 parts)
+  // This prevents the greedy (.+) from swallowing the line number
+  let match = filePart.match(/^(.+):(\d+):(\d+)$/);
   if (match) {
-    const file = match[1];
-    const line = parseInt(match[2], 10);
-    const column = match[3] ? parseInt(match[3], 10) : undefined;
-
-    // Sanity check: line should be a positive number
+    const file = match[1] ?? "";
+    const line = parseInt(match[2] ?? "0", 10);
+    const column = parseInt(match[3] ?? "0", 10);
     if (line > 0 && line < 1_000_000) {
       return { file, line, column };
+    }
+  }
+
+  // Try file:line (2 parts)
+  match = filePart.match(/^(.+):(\d+)$/);
+  if (match) {
+    const file = match[1] ?? "";
+    const line = parseInt(match[2] ?? "0", 10);
+    if (line > 0 && line < 1_000_000) {
+      return { file, line };
     }
   }
 
@@ -137,7 +143,7 @@ function parseLocation(location: string): ParsedLocation | null {
 /**
  * Determine if a frame is internal to Node.js or the runtime.
  */
-function isInternalFrame(file?: string, functionName?: string): boolean {
+function isInternalFrame(file?: string): boolean {
   if (!file) {
     return true;
   }

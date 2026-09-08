@@ -1,10 +1,4 @@
 import type { Sanitizer, SanitizerOptions } from "../types.js";
-import {
-  SENSITIVE_KEY_PATTERNS,
-  CREDENTIAL_URL_PATTERNS,
-  BEARER_TOKEN_PATTERNS,
-  PRIVATE_KEY_PATTERNS,
-} from "./patterns.js";
 
 /**
  * Default redact placeholder.
@@ -30,14 +24,6 @@ export function createSanitizer(options?: SanitizerOptions): Sanitizer {
   const placeholder = options?.redactPlaceholder || DEFAULT_PLACEHOLDER;
   const additionalPatterns = options?.additionalPatterns || [];
 
-  const allPatterns = [
-    ...SENSITIVE_KEY_PATTERNS,
-    ...CREDENTIAL_URL_PATTERNS,
-    ...BEARER_TOKEN_PATTERNS,
-    ...PRIVATE_KEY_PATTERNS,
-    ...additionalPatterns,
-  ];
-
   return {
     sanitize(text: string): string {
       if (!enabled || !text) {
@@ -49,14 +35,14 @@ export function createSanitizer(options?: SanitizerOptions): Sanitizer {
       // Handle credential URLs: scheme://user:password@host -> scheme://user:[REDACTED]@host
       result = redactCredentialUrls(result, placeholder);
 
-      // Handle key-value patterns
-      result = redactKeyValues(result, placeholder);
-
-      // Handle Bearer tokens
+      // Handle Bearer tokens (before key-value to catch full Bearer values)
       result = redactBearerTokens(result, placeholder);
 
       // Handle JWT tokens
       result = redactJWTs(result, placeholder);
+
+      // Handle key-value patterns
+      result = redactKeyValues(result, placeholder);
 
       // Handle private keys
       result = redactPrivateKeys(result, placeholder);
@@ -113,7 +99,7 @@ function redactCredentialUrls(text: string, placeholder: string): string {
   return text.replace(
     /\b([a-z][a-z0-9+.-]*):\/\/([^:/\s@]+):([^@/\s]+)@/gi,
     (_match, scheme, user, _password) => {
-      return `${scheme}://${user}:${placeholder}@`;
+      return `${scheme as string}://${user as string}:${placeholder}@`;
     },
   );
 }
@@ -124,18 +110,18 @@ function redactKeyValues(text: string, placeholder: string): string {
   // Pattern 1: key=value or key:value (non-JSON)
   result = result.replace(
     /\b(password|passwd|pwd|token|access_token|refresh_token|api_key|apikey|api[-_]?secret|secret|authorization|auth|bearer|jwt|private[-_]?key|client[-_]?secret|session[-_]?id|database[-_]?url|connection[-_]?string)\b\s*[:=]\s*([^\s'"&,;)]+)/gi,
-    (_match, key, _value) => {
-      const sep = _match.includes(":") ? ":" : "=";
-      return `${key}${sep}${placeholder}`;
+    (match, key, _value) => {
+      const sep = match.includes(":") ? ":" : "=";
+      return `${key as string}${sep}${placeholder}`;
     },
   );
 
   // Pattern 2: key="value" or key='value'
   result = result.replace(
     /\b(password|passwd|pwd|token|access_token|refresh_token|api_key|apikey|api[-_]?secret|secret|authorization|auth|bearer|jwt|private[-_]?key|client[-_]?secret|session[-_]?id|database[-_]?url|connection[-_]?string)\b\s*[:=]\s*(['"])([^'"]*)\2/gi,
-    (_match, key, quote, _value) => {
-      const sep = _match.includes(":") ? ":" : "=";
-      return `${key}${sep}${quote}${placeholder}${quote}`;
+    (match, key, quote, _value) => {
+      const sep = match.includes(":") ? ":" : "=";
+      return `${key as string}${sep}${quote as string}${placeholder}${quote as string}`;
     },
   );
 
@@ -143,7 +129,7 @@ function redactKeyValues(text: string, placeholder: string): string {
   result = result.replace(
     /"(password|passwd|pwd|token|access_token|refresh_token|api_key|apikey|api[-_]?secret|secret|authorization|bearer|jwt|private[-_]?key|client[-_]?secret|session[-_]?id|database[-_]?url|connection[-_]?string)"\s*:\s*"([^"]*)"/gi,
     (_match, key, _value) => {
-      return `"${key}":"${placeholder}"`;
+      return `"${key as string}":"${placeholder}"`;
     },
   );
 
@@ -151,7 +137,7 @@ function redactKeyValues(text: string, placeholder: string): string {
   result = result.replace(
     /"(password|passwd|pwd|token|access_token|refresh_token|api_key|apikey|api[-_]?secret|secret|authorization|bearer|jwt|private[-_]?key|client[-_]?secret|session[-_]?id|database[-_]?url|connection[-_]?string)"\s*:\s*([0-9]+)/gi,
     (_match, key, _value) => {
-      return `"${key}":"${placeholder}"`;
+      return `"${key as string}":"${placeholder}"`;
     },
   );
 
@@ -159,7 +145,7 @@ function redactKeyValues(text: string, placeholder: string): string {
   result = result.replace(
     /^(password|passwd|pwd|token|access_token|refresh_token|api_key|apikey|api[-_]?secret|secret|authorization|bearer|jwt|private[-_]?key|client[-_]?secret|database[-_]?url|connection[-_]?string)\s*=\s*(.+)$/gim,
     (_match, key, _value) => {
-      return `${key}=${placeholder}`;
+      return `${key as string}=${placeholder}`;
     },
   );
 
@@ -170,7 +156,7 @@ function redactBearerTokens(text: string, placeholder: string): string {
   return text.replace(
     /\b(bearer)\s+([a-z0-9._~+/=-]+)/gi,
     (_match, prefix, _token) => {
-      return `${prefix} ${placeholder}`;
+      return `${prefix as string} ${placeholder}`;
     },
   );
 }
@@ -201,15 +187,17 @@ function copySanitizedProperties(
   target: Error,
   sanitizer: Sanitizer,
 ): void {
-  const keys = Object.keys(source).filter(
+  const sourceRecord = source as unknown as Record<string, unknown>;
+  const targetRecord = target as unknown as Record<string, unknown>;
+  const keys = Object.keys(sourceRecord).filter(
     (k) => k !== "name" && k !== "message" && k !== "stack" && k !== "cause",
   );
   for (const key of keys) {
-    const value = (source as Record<string, unknown>)[key];
+    const value = sourceRecord[key];
     if (typeof value === "string") {
-      (target as Record<string, unknown>)[key] = sanitizer.sanitize(value);
+      targetRecord[key] = sanitizer.sanitize(value);
     } else {
-      (target as Record<string, unknown>)[key] = value;
+      targetRecord[key] = value;
     }
   }
 }

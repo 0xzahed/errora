@@ -1,5 +1,6 @@
 import type { ErrorCategory, ErrorContext } from "../types.js";
 import { detectError } from "../detectors/index.js";
+import { getErrorCode } from "./error-utils.js";
 
 /**
  * Classify an error into a category.
@@ -12,7 +13,7 @@ export function classifyError(
   const ctx: ErrorContext = context || {
     environment: "development",
     sanitizer: { sanitize: (s) => s, sanitizeError: (e) => e },
-    code: (error as Record<string, unknown>).code as string | undefined,
+    code: getErrorCode(error),
     stack: error.stack,
     cause: error.cause,
   };
@@ -37,7 +38,10 @@ export function classifyError(
       return "RUNTIME_ERROR" as ErrorCategory;
     default:
       // Check for HTTP/server errors
-      if (error.message && /\b(5\d{2}|server error|internal server error)\b/i.test(error.message)) {
+      if (
+        error.message &&
+        /\b(5\d{2}|server error|internal server error)\b/i.test(error.message)
+      ) {
         return "SERVER_ERROR" as ErrorCategory;
       }
       // Check for validation errors

@@ -1,13 +1,12 @@
 import { describe, it, expect } from "vitest";
 import { erroraMiddleware } from "../src/index.js";
-import type { ErrorExplanation } from "../src/index.js";
 
 function mockRes() {
-  let statusCode = 500;
+  const statusCode = 500;
   let body: unknown = null;
   const headers: Record<string, string> = {};
   return {
-    status: (code: number) => ({
+    status: (_code: number) => ({
       json: (b: unknown) => {
         body = b;
         return;

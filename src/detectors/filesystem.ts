@@ -5,11 +5,10 @@ import type { ErrorCategory, RuleExplanation, ErrorContext } from "../types.js";
  * These are typically Node.js system errors with E* codes related to file operations.
  */
 export function detectFilesystemError(
-  error: Error,
+  _error: Error,
   context: ErrorContext,
 ): RuleExplanation | null {
   const code = context.code;
-  const message = error.message || "";
 
   const fsCodes = [
     "ENOENT",
@@ -192,10 +191,7 @@ export function detectFilesystemError(
         confidence: "high",
         summary: "Too many symbolic links were encountered.",
         likelyCause: "A circular symlink loop was detected.",
-        possibleCauses: [
-          "Circular symbolic links",
-          "Deeply nested symlinks",
-        ],
+        possibleCauses: ["Circular symbolic links", "Deeply nested symlinks"],
         suggestions: [
           "Check for circular symbolic links",
           "Resolve symlinks before processing",
@@ -210,10 +206,7 @@ export function detectFilesystemError(
         confidence: "high",
         summary: "The file name is too long.",
         likelyCause: "The path exceeds the maximum allowed length.",
-        possibleCauses: [
-          "The file name exceeds the OS limit",
-          "The full path is too long",
-        ],
+        possibleCauses: ["The file name exceeds the OS limit", "The full path is too long"],
         suggestions: [
           "Shorten the file name",
           "Use shorter directory paths",

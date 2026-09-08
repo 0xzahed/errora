@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { createSanitizer, defaultSanitizer } from "../src/index.js";
+import { createSanitizer } from "../src/index.js";
 import { explainError } from "../src/index.js";
 
 describe("Sanitization", () => {

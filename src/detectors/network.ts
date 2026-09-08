@@ -1,4 +1,4 @@
-import type { ErrorCategory, RuleExplanation, ErrorContext } from "../types.js";
+import type { ErrorCategory, RuleExplanation, ErrorContext, Severity, Confidence } from "../types.js";
 
 /**
  * Detect and explain network errors based on error codes and message patterns.
@@ -52,7 +52,18 @@ export function detectNetworkError(
   }
 
   // Check message patterns for network errors without codes
-  const networkPatterns = [
+  const networkPatterns: Array<{
+    pattern: RegExp;
+    explanation: {
+      category: ErrorCategory;
+      severity: Severity;
+      confidence: Confidence;
+      summary: string;
+      likelyCause: string;
+      possibleCauses: string[];
+      suggestions: string[];
+    };
+  }> = [
     {
       pattern: /connect\s+ETIMEDOUT/i,
       explanation: {

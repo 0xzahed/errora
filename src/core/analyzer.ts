@@ -4,12 +4,14 @@ import type {
   ErrorContext,
   ExplainErrorOptions,
   ErroraRule,
+  Sanitizer,
 } from "../types.js";
 import { createSanitizer, defaultSanitizer } from "../sanitizer/sanitizer.js";
 import { parseStack } from "../parser/stack.js";
 import { buildErrorChain } from "./error-chain.js";
 import { explainErrorInternal, mergeExplanation } from "./explainer.js";
 import { createRuleEngine } from "./rule-engine.js";
+import { getErrorCode } from "./error-utils.js";
 
 /**
  * The main Errora analyzer.
@@ -20,7 +22,7 @@ import { createRuleEngine } from "./rule-engine.js";
 export class ErroraAnalyzer {
   private rules: ErroraRule[];
   private environment: "development" | "production";
-  private sanitizer: ReturnType<typeof createSanitizer>;
+  private sanitizer: Sanitizer;
   private maxCauseDepth: number;
 
   constructor(options?: ErroraOptions) {
@@ -46,7 +48,7 @@ export class ErroraAnalyzer {
     }
 
     // Build context
-    const code = (error as Record<string, unknown>).code as string | undefined;
+    const code = getErrorCode(error);
     const frames = parseStack(error.stack);
 
     const context: ErrorContext = {

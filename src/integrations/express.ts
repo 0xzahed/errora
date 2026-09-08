@@ -5,7 +5,7 @@ import type {
 } from "../types.js";
 import { explainError } from "../core/analyzer.js";
 import { formatTerminal } from "../formatters/terminal.js";
-import { createSanitizer, defaultSanitizer } from "../sanitizer/sanitizer.js";
+import { defaultSanitizer } from "../sanitizer/sanitizer.js";
 import { randomBytes } from "node:crypto";
 
 /**

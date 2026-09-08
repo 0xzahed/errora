@@ -13,6 +13,7 @@ import { detectError } from "../detectors/index.js";
 import { parseStack, getFirstUserFrame } from "../parser/stack.js";
 import { buildErrorChain } from "./error-chain.js";
 import { classifyError } from "./classifier.js";
+import { getErrorCode } from "./error-utils.js";
 
 /**
  * Default severity for unknown errors.
@@ -63,7 +64,7 @@ export function explainErrorInternal(
 
   // Sanitize the error message
   const sanitizedMessage = context.sanitizer.sanitize(error.message || "");
-  const code = context.code || (error as Record<string, unknown>).code as string | undefined;
+  const code = context.code || getErrorCode(error);
 
   return {
     name: error.name || "Error",
@@ -114,7 +115,7 @@ function inferSeverity(category: ErrorCategory, error: Error): Severity {
       return "high";
     case "FILESYSTEM_ERROR":
       // ENOSPC is critical
-      if ((error as Record<string, unknown>).code === "ENOSPC") {
+      if (getErrorCode(error) === "ENOSPC") {
         return "critical";
       }
       return "medium";
@@ -150,7 +151,9 @@ export function mergeExplanation(
     severity: custom.severity || base.severity,
     confidence: custom.confidence || base.confidence,
     summary: custom.summary ? sanitizer.sanitize(custom.summary) : base.summary,
-    likelyCause: custom.likelyCause ? sanitizer.sanitize(custom.likelyCause) : base.likelyCause,
+    likelyCause: custom.likelyCause
+      ? sanitizer.sanitize(custom.likelyCause)
+      : base.likelyCause,
     possibleCauses: custom.possibleCauses
       ? custom.possibleCauses.map((c) => sanitizer.sanitize(c))
       : base.possibleCauses,

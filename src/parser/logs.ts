@@ -39,6 +39,9 @@ export function parseLog(log: string): DetectedError[] {
 
   for (let i = 0; i < lines.length; i++) {
     const line = lines[i];
+    if (!line) {
+      continue;
+    }
     const match = line.match(errorHeaderPattern);
     if (!match) {
       continue;
@@ -46,7 +49,7 @@ export function parseLog(log: string): DetectedError[] {
 
     const name = match[1] || "Error";
     const code = match[2];
-    const message = code ? match[3] : match[3];
+    const message = match[3] || "";
 
     // Collect the error block: the header line + following stack trace lines
     const blockLines: string[] = [line];
@@ -54,13 +57,16 @@ export function parseLog(log: string): DetectedError[] {
 
     while (j < lines.length) {
       const nextLine = lines[j];
+      if (!nextLine) {
+        break;
+      }
       const trimmed = nextLine.trim();
 
       // Stack trace lines start with "at " or are indented
       if (trimmed.startsWith("at ") || trimmed === "" || /^\s+/.test(nextLine)) {
         if (trimmed === "" && j + 1 < lines.length) {
           // Check if next line after blank is still part of stack
-          const afterBlank = lines[j + 1];
+          const afterBlank = lines[j + 1] || "";
           if (afterBlank.trim().startsWith("at ")) {
             blockLines.push(nextLine);
             j++;
@@ -82,12 +88,15 @@ export function parseLog(log: string): DetectedError[] {
 
     const rawBlock = blockLines.join("\n");
     // Build a synthetic stack string for parsing
-    const stackString = [`${name}${code ? ` [${code}]` : ""}: ${message}`, ...blockLines.slice(1)].join("\n");
+    const stackString = [
+      `${name}${code ? ` [${code}]` : ""}: ${message}`,
+      ...blockLines.slice(1),
+    ].join("\n");
     const frames = parseStack(stackString);
 
     errors.push({
       name,
-      message: message || "",
+      message,
       stack: blockLines.slice(1).join("\n"),
       frames,
       startIndex: i,
@@ -110,5 +119,5 @@ export function getPrimaryError(log: string): DetectedError | null {
   if (errors.length === 0) {
     return null;
   }
-  return errors[0];
+  return errors[0] ?? null;
 }
