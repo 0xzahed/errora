@@ -84,5 +84,8 @@
     "express": {
       "optional": true
     }
+  },
+  "overrides": {
+    "minimatch@^9": "^11.0.8"
   }
 }
